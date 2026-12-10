@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libgl1-mesa-dev libwayland-dev libx11-dev
+      - name: Build release
+        run: cargo build --release
+      - name: Package Linux archive
+        run: |
+          mkdir -p dist/netscout-linux
+          cp target/release/netscout dist/netscout-linux/
+          cat << 'INSTALL' > dist/netscout-linux/install.sh
+          #!/usr/bin/env bash
+          set -e
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "$(dirname "$0")/netscout" "$HOME/.local/bin/netscout"
+          echo "Installed to $HOME/.local/bin/netscout"
+          echo "Optional (for Fast Raw ICMP without sudo): sudo setcap cap_net_raw+ep $HOME/.local/bin/netscout"
+          INSTALL
+          chmod +x dist/netscout-linux/install.sh
+          tar -czf netscout-linux-x86_64.tar.gz -C dist netscout-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifact
+          path: netscout-linux-x86_64.tar.gz
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release
+        run: cargo build --release
+      - name: Package Windows zip
+        run: Compress-Archive -Path target/release/netscout.exe -DestinationPath netscout-windows-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifact
+          path: netscout-windows-x86_64.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build Universal macOS binary
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          lipo -create \
+            target/aarch64-apple-darwin/release/netscout \
+            target/x86_64-apple-darwin/release/netscout \
+            -output netscout-universal
+      - name: Package NetScout.app and DMG
+        run: |
+          mkdir -p NetScout.app/Contents/MacOS NetScout.app/Contents/Resources
+          cp netscout-universal NetScout.app/Contents/MacOS/netscout
+          chmod +x NetScout.app/Contents/MacOS/netscout
+          cat << 'PLIST' > NetScout.app/Contents/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleName</key>
+              <string>NetScout</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.bigdahaut.netscout</string>
+              <key>CFBundleVersion</key>
+              <string>0.1.0</string>
+              <key>CFBundleShortVersionString</key>
+              <string>0.1.0</string>
+              <key>CFBundleExecutable</key>
+              <string>netscout</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>NSHighResolutionCapable</key>
+              <true/>
+              <key>NSLocalNetworkUsageDescription</key>
+              <string>NetScout needs local network access to discover devices on your LAN.</string>
+          </dict>
+          </plist>
+          PLIST
+          hdiutil create -volname "NetScout" -srcfolder NetScout.app -ov -format UDZO NetScout-macOS-universal.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifact
+          path: NetScout-macOS-universal.dmg
+
+  publish-release:
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release_files
+          merge-multiple: true
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" release_files/* \
+            --repo "${{ github.repository }}" \
+            --title "NetScout ${{ github.ref_name }}" \
+            --generate-notes

@@ -1,0 +1,5 @@
+/target/
+*.json
+.DS_Store
+README-01.md
+README-02-deploy-github.md
