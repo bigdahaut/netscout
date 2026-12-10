@@ -17,14 +17,18 @@ Download the latest release for your OS from **[Releases](https://github.com/big
 
 ### Linux (`x86_64`)
 
+```Bash
 tar -xzf netscout-linux-x86_64.tar.gz
 cd netscout-linux
 ./install.sh
 netscout
+```
 
 (Optional) Grant raw ICMP capability so Fast Raw ICMP works without sudo:
 
+```Bash
 sudo setcap cap_net_raw+ep ~/.local/bin/netscout
+```
 
 
 ### Windows (x86_64)
