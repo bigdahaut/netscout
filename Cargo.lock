@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "netscout"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "dns-lookup",
  "eframe",
@@ -2062,6 +2062,7 @@ dependencies = [
  "egui_plot",
  "if-addrs",
  "ipnetwork",
+ "libc",
  "mdns-sd",
  "rfd",
  "serde",

@@ -6,6 +6,7 @@ mod network;
 mod oui;
 mod raw_icmp;
 mod scanner;
+mod raw_arp;
 
 use eframe::egui;
 use egui::{Color32, RichText, Rounding, Stroke, Vec2};

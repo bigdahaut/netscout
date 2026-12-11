@@ -83,9 +83,9 @@ jobs:
               <key>CFBundleIdentifier</key>
               <string>com.bigdahaut.netscout</string>
               <key>CFBundleVersion</key>
-              <string>0.1.0</string>
+              <string>0.3.0</string>
               <key>CFBundleShortVersionString</key>
-              <string>0.1.0</string>
+              <string>0.3.0</string>
               <key>CFBundleExecutable</key>
               <string>netscout</string>
               <key>CFBundlePackageType</key>
